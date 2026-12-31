@@ -37,11 +37,9 @@ const MAX_COLS: usize = 5;
 const MAX_ROWS: usize = 3;
 
 #[allow(unused)]
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, Debug)]
 struct GridLayout {
-    cols: usize,
-    rows: usize,
-    size: Vec2, // x: cols y: rows
+    size: Vec2,
     img_size: Vec2,
     label_size: f32,
 }
@@ -71,12 +69,19 @@ impl GridLayout {
         let img_size = ((available - cell_size) / size).max(Vec2::ZERO);
 
         GridLayout {
-            cols,
-            rows,
             size,
             img_size,
             label_size,
         }
+    }
+
+    fn cols(&self) -> usize {
+        self.size.x as usize
+    }
+
+    #[allow(unused)]
+    fn rows(&self) -> usize {
+        self.size.y as usize
     }
 }
 
@@ -143,7 +148,7 @@ impl App {
         let mut prev_entry = self.prev_frame_cursor;
 
         egui::Grid::new("thumb_grid")
-            .num_columns(grid.cols)
+            .num_columns(grid.cols())
             .show(ui, |ui| {
                 for (i, entry) in self.entries.iter().enumerate() {
                     ui.vertical_centered(|ui| {
@@ -164,7 +169,7 @@ impl App {
                         );
                     });
 
-                    if (i + 1) % grid.cols == 0 {
+                    if (i + 1) % grid.cols() == 0 {
                         ui.end_row();
                     }
                 }
