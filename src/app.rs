@@ -141,6 +141,7 @@ pub struct App {
     pub dim_y: usize,
     pub prev_frame_cursor: usize,
     nav_stack: Vec<PathBuf>,
+    grid_zoom: f32,
 
     pub dialog: Dialog,
     filter_text: String,
@@ -161,6 +162,7 @@ impl App {
             raw_entries,
             entries,
             prev_frame_cursor: usize::MAX,
+            grid_zoom: 1.0,
             ..Default::default()
         }
     }
@@ -232,8 +234,15 @@ impl App {
             return;
         }
         match mode {
-            Mode::Files => animations_enable(ctx),
-            Mode::Dirs => animations_disable(ctx),
+            Mode::Files => {
+                self.grid_zoom = ctx.zoom_factor();
+                ctx.set_zoom_factor(1.0);
+                animations_enable(ctx);
+            }
+            Mode::Dirs => {
+                ctx.set_zoom_factor(self.grid_zoom);
+                animations_disable(ctx);
+            }
         }
         ctx.forget_all_images();
         ctx.request_repaint(); // after i enabled animation (it shouldn't make a difference anyways cause i dropped everything before)
@@ -513,6 +522,13 @@ impl App {
         }
     }
 
+    fn zoom(&mut self, ctx: &egui::Context, delta: f32) {
+        let current = ctx.zoom_factor();
+        let new_zoom = current + delta;
+        let min_zoom = if self.mode == Mode::Files { 1.0 } else { 0.2 };
+        ctx.set_zoom_factor(new_zoom.clamp(min_zoom, 5.0));
+    }
+
     fn handle_key(&mut self, ui: &mut egui::Ui, key: Key, mods: Modifiers) {
         match key {
             Key::ArrowLeft => self.cursor_move(-1, 0),
@@ -530,6 +546,9 @@ impl App {
             Key::Z if mods.ctrl => self.restore_from_trash(),
             Key::Q => ui.send_viewport_cmd(egui::ViewportCommand::Close),
             Key::F2 => self.rename_open(),
+            Key::Plus | Key::Equals if mods.ctrl => self.zoom(ui.ctx(), 0.1),
+            Key::Minus if mods.ctrl => self.zoom(ui.ctx(), -0.1),
+            Key::Num0 if mods.ctrl => ui.ctx().set_zoom_factor(1.0),
             _ => (),
         }
     }
