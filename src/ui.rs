@@ -136,7 +136,7 @@ impl App {
         }
 
         if scroll_to_me {
-            resp.scroll_to_me(Some(egui::Align::Center));
+            resp.scroll_to_me(None);
         }
 
         let label = entry.file_name().unwrap().to_string_lossy();
