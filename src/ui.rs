@@ -201,6 +201,13 @@ impl App {
             Vec2::new(available.x, available.y - label_tot).mul(zoom);
 
         ScrollArea::both().show(ui, |ui| {
+            if self.vertical_scroll != 0 {
+                let scroll_amt = available.y * 0.25; // 25% of visible height
+                let delta_y = -self.vertical_scroll as f32 * scroll_amt;
+                ui.scroll_with_delta(Vec2::new(0., delta_y));
+                self.vertical_scroll = 0;
+            }
+
             ui.vertical_centered(|ui| {
                 self.draw_image(ui, self.entry_curr().unwrap(), img_size);
                 ui.add(Label::new(

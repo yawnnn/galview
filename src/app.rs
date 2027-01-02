@@ -142,6 +142,7 @@ pub struct App {
     pub prev_frame_cursor: usize,
     nav_stack: Vec<PathBuf>,
     grid_zoom: f32,
+    pub vertical_scroll: isize,
 
     pub dialog: Dialog,
     filter_text: String,
@@ -310,6 +311,7 @@ impl App {
                     self.entries.len() - 1,
                 ),
             Mode::Files => {
+                self.vertical_scroll += dir_y;
                 self.cursor.wrapping_add_on(dir_x, self.entries.len())
             }
         };
@@ -463,6 +465,13 @@ impl App {
         }
     }
 
+    fn zoom(&mut self, ctx: &egui::Context, delta: f32) {
+        let current = ctx.zoom_factor();
+        let new_zoom = current + delta;
+        let min_zoom = if self.mode == Mode::Files { 1.0 } else { 0.2 };
+        ctx.set_zoom_factor(new_zoom.clamp(min_zoom, 5.0));
+    }
+
     fn handle_key_filter(
         &mut self,
         ui: &mut egui::Ui,
@@ -520,13 +529,6 @@ impl App {
             Key::Escape => self.dialog = Dialog::None,
             _ => (),
         }
-    }
-
-    fn zoom(&mut self, ctx: &egui::Context, delta: f32) {
-        let current = ctx.zoom_factor();
-        let new_zoom = current + delta;
-        let min_zoom = if self.mode == Mode::Files { 1.0 } else { 0.2 };
-        ctx.set_zoom_factor(new_zoom.clamp(min_zoom, 5.0));
     }
 
     fn handle_key(&mut self, ui: &mut egui::Ui, key: Key, mods: Modifiers) {
