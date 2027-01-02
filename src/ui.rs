@@ -1,7 +1,7 @@
 use eframe::egui;
 use egui::{
-    CentralPanel, Color32, Event, Image, Key, Label, Modifiers, Response,
-    RichText, ScrollArea, Ui, Vec2,
+    Align, CentralPanel, Color32, Event, Image, Key, Label, Modifiers,
+    Response, RichText, ScrollArea, Ui, Vec2,
 };
 use std::{
     ops::{Mul, Sub},
@@ -106,7 +106,7 @@ impl App {
         thumb: &Path,
         grid: &GridLayout,
         hovered: bool,
-        scroll_to_me: bool,
+        scroll_to_me_align: Option<Option<Align>>,
     ) {
         ui.set_width(grid.img_size.x);
 
@@ -135,8 +135,8 @@ impl App {
             );
         }
 
-        if scroll_to_me {
-            resp.scroll_to_me(None);
+        if let Some(align) = scroll_to_me_align {
+            resp.scroll_to_me(align);
         }
 
         let label = entry.file_name().unwrap().to_string_lossy();
@@ -153,7 +153,7 @@ impl App {
 
         self.dim_x = grid.size.x as usize;
         self.dim_y = grid.size.y as usize;
-        let mut prev_entry = self.prev_frame_cursor;
+        let mut prev_cursor = self.prev_frame_cursor;
 
         egui::Grid::new("thumb_grid")
             .num_columns(grid.cols())
@@ -163,17 +163,24 @@ impl App {
                         let thumb = self.find_thumbnail(entry);
                         let hovered = self.cursor == i;
                         // calling scroll_to_me every time, causes a weird glitch
-                        let scroll_to_me = hovered && self.cursor != prev_entry;
-                        if scroll_to_me {
-                            prev_entry = self.cursor;
-                        }
+                        let scroll_to_me =
+                            hovered && self.cursor != self.prev_frame_cursor;
+                        let scroll_to_me_align = scroll_to_me.then(|| {
+                            prev_cursor = self.cursor;
+                            // aligning to center causes weird glitches
+                            if self.prev_frame_cursor == usize::MAX {
+                                Some(egui::Align::Center)
+                            } else {
+                                None
+                            }
+                        });
                         self.draw_entry(
                             ui,
                             entry,
                             &thumb,
                             &grid,
                             hovered,
-                            scroll_to_me,
+                            scroll_to_me_align,
                         );
                     });
 
@@ -183,7 +190,7 @@ impl App {
                 }
             });
 
-        self.prev_frame_cursor = prev_entry;
+        self.prev_frame_cursor = prev_cursor;
     }
 
     fn draw_dirs(&mut self, ui: &mut Ui) {

@@ -301,6 +301,7 @@ impl App {
         {
             self.cursor = pos;
         }
+        self.prev_frame_cursor = usize::MAX;
     }
 
     fn nav_enter(&mut self, ui: &mut egui::Ui) {
