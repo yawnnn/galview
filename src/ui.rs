@@ -10,6 +10,8 @@ use crate::{
     app::{Dialog, Mode},
     common::*,
 };
+#[allow(unused)]
+use crate::*;
 
 pub trait UiExt {
     fn keys_pressed(&self) -> Vec<(Key, Modifiers)>;
