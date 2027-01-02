@@ -202,9 +202,21 @@ impl App {
         self.entry_get(self.cursor)
     }
 
+    fn entry_prev(&self) -> Option<&PathBuf> {
+        self.entry_get(self.cursor.saturating_sub(1))
+    }
+
+    fn entry_next(&self) -> Option<&PathBuf> {
+        self.entry_get(self.cursor.saturating_add(1))
+    }
+
     pub fn entries_refresh(&mut self) {
         self.raw_entries = dir_entries_sorted_rc(&self.dir);
         self.entries_update();
+    }
+
+    fn entry_find(&self, path: &Path) -> Option<usize> {
+        self.entries.iter().position(|e| e.as_ref() == path)
     }
 
     fn res_path(&self, id: ResID) -> &Path {
@@ -391,6 +403,7 @@ impl App {
     }
 
     fn remove_curr(&mut self) {
+        let neighbor = self.entry_prev().or(self.entry_next()).cloned();
         let p = self.entry_curr().unwrap();
         let e = if p.is_dir() {
             fs::remove_dir_all(p)
@@ -404,7 +417,14 @@ impl App {
                     format!("Deleted {} permanently", p.display()),
                     3.,
                 ));
-                self.entries_refresh()
+                self.entries_refresh();
+
+                // reposition to the closest one
+                if let Some(neighbor) = neighbor
+                    && let Some(pos) = self.entry_find(&neighbor)
+                {
+                    self.cursor = pos;
+                }
             }
             Err(e) => eprintln!("Failed to delete {}: {}", p.display(), e),
         }
