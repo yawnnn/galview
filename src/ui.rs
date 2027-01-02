@@ -3,15 +3,18 @@ use egui::{
     CentralPanel, Color32, Event, Image, Key, Label, Modifiers, Response,
     RichText, ScrollArea, Ui, Vec2,
 };
-use std::{ops::Sub, path::Path};
+use std::{
+    ops::{Mul, Sub},
+    path::Path,
+};
 
+#[allow(unused)]
+use crate::*;
 use crate::{
     App,
     app::{Dialog, Mode},
     common::*,
 };
-#[allow(unused)]
-use crate::*;
 
 pub trait UiExt {
     fn keys_pressed(&self) -> Vec<(Key, Modifiers)>;
@@ -35,8 +38,16 @@ impl UiExt for Ui {
     }
 }
 
-const MAX_COLS: usize = 5;
-const MAX_ROWS: usize = 3;
+fn bottom_label_size(ui: &Ui) -> (f32, f32) {
+    let label_size = ui.text_style_height(&egui::TextStyle::Body);
+    // window_margin is a smidgeon too much, ui.spacing().item_spacing.y is too little
+    let label_tot =
+        label_size + ui.style().spacing.window_margin.bottom as f32 - 1.;
+    (label_size, label_tot)
+}
+
+const BASE_COLS: usize = 5;
+const BASE_ROWS: usize = 3;
 
 #[allow(unused)]
 #[derive(Clone, Copy, Default, Debug)]
@@ -47,31 +58,26 @@ struct GridLayout {
 }
 
 impl GridLayout {
-    fn new(
-        ui: &Ui,
-        max_cols: usize,
-        max_rows: usize,
-        cells: usize,
-    ) -> GridLayout {
+    fn new(ui: &Ui, cells: usize) -> GridLayout {
+        let zoom = ui.ctx().zoom_factor();
+        let max_cols = ((BASE_COLS as f32) / zoom).round().max(1.0) as usize;
+        let max_rows = ((BASE_ROWS as f32) / zoom).round().max(1.0) as usize;
         let cells = cells.min(max_cols * max_rows);
         if cells == 0 {
             return GridLayout::default();
         }
-        let spacing = ui.spacing().item_spacing;
         let cols = cells.min(max_cols); // prioritize laying out columns
         let rows = cells.div_ceil(cols);
-        let size = Vec2::new(cols as f32, rows as f32);
+        let grid = Vec2::new(cols as f32, rows as f32);
         let available = ui.available_size();
-        let label_size = ui.text_style_height(&egui::TextStyle::Body);
-        // window_margin is a smidgeon too much, ui.spacing().item_spacing.y is too little
-        let label_tot =
-            label_size + ui.style().spacing.window_margin.bottom as f32 - 1.;
-        let mut cell_size = spacing * size.sub(Vec2::ONE);
-        cell_size.y += label_tot * size.y;
-        let img_size = ((available - cell_size) / size).max(Vec2::ZERO);
+        let item_spacing = ui.spacing().item_spacing;
+        let mut cell_size = item_spacing * grid.sub(Vec2::ONE);
+        let (label_size, label_tot) = bottom_label_size(ui);
+        cell_size.y += label_tot * grid.y;
+        let img_size = ((available - cell_size) / grid).max(Vec2::ZERO);
 
         GridLayout {
-            size,
+            size: grid,
             img_size,
             label_size,
         }
@@ -143,7 +149,7 @@ impl App {
     }
 
     fn draw_grid(&mut self, ui: &mut Ui) {
-        let grid = GridLayout::new(ui, MAX_COLS, MAX_ROWS, self.entries.len());
+        let grid = GridLayout::new(ui, self.entries.len());
 
         self.dim_x = grid.size.x as usize;
         self.dim_y = grid.size.y as usize;
@@ -188,18 +194,25 @@ impl App {
 
     fn draw_files(&mut self, ui: &mut Ui) {
         let num_entries = self.entries.len();
-        let grid = GridLayout::new(ui, 1, 1, 1);
-        let mut available_size = Vec2::ZERO;
+        let zoom = ui.ctx().zoom_factor();
+        let available = ui.available_size();
+        let (label_size, label_tot) = bottom_label_size(ui);
+        let img_size =
+            Vec2::new(available.x, available.y - label_tot).mul(zoom);
 
-        ui.vertical_centered(|ui| {
-            available_size = ui.available_size();
-            self.draw_image(ui, self.entry_curr().unwrap(), grid.img_size);
-            ui.add(Label::new(
-                RichText::new(format!("{} of {num_entries}", self.cursor + 1))
-                    .size(grid.label_size)
+        ScrollArea::both().show(ui, |ui| {
+            ui.vertical_centered(|ui| {
+                self.draw_image(ui, self.entry_curr().unwrap(), img_size);
+                ui.add(Label::new(
+                    RichText::new(format!(
+                        "{} of {num_entries}",
+                        self.cursor + 1
+                    ))
+                    .size(label_size)
                     .color(Color32::GRAY)
                     .strong(),
-            ));
+                ));
+            });
         });
 
         // preload neighboring entries, forget the others
@@ -208,8 +221,8 @@ impl App {
             match self.cursor.abs_diff(i) {
                 1..=3 => {
                     let _ = Image::from_uri(uri)
-                        .fit_to_exact_size(grid.size)
-                        .load_for_size(ui.ctx(), available_size);
+                        .fit_to_exact_size(img_size)
+                        .load_for_size(ui.ctx(), available);
                 }
                 4.. => ui.forget_image(&uri),
                 _ => (),
